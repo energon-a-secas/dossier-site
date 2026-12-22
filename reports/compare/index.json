@@ -13,7 +13,8 @@
       "role": "agent",
       "label": "Agent output",
       "author": "incident report agent, run 7",
-      "file": "agent-output.md"
+      "file": "agent-output.md",
+      "served": "agent-output.md.txt"
     },
     {
       "role": "fix",
