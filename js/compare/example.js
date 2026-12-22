@@ -13,11 +13,24 @@ import { readSource } from './sources.js';
 
 const BASE = 'reports/compare/';
 const FILE = /^[a-z0-9][a-z0-9-]*\.(html|md|txt|json)$/;
+// The published site carries no .md file (_config.yml excludes them), so a
+// Markdown column names the .md.txt copy that is served in its place.
+const SERVED = /^[a-z0-9][a-z0-9-]*\.md\.txt$/;
 
 async function fetchText(path) {
   const res = await fetch(path, { cache: 'no-cache' });
   if (!res.ok) throw new Error(`${path} answered ${res.status}`);
   return res.text();
+}
+
+/** One retry after a short wait, for a connection that dropped once. */
+async function fetchTwice(path) {
+  try {
+    return await fetchText(path);
+  } catch {
+    await new Promise((done) => { setTimeout(done, 600); });
+    return fetchText(path);
+  }
 }
 
 /**
@@ -26,7 +39,7 @@ async function fetchText(path) {
 export async function loadExample() {
   let index;
   try {
-    index = JSON.parse(await fetchText(`${BASE}index.json`));
+    index = JSON.parse(await fetchTwice(`${BASE}index.json`));
   } catch {
     return { ok: false, message: 'The example comparison could not be loaded. Reload the page to try again.' };
   }
@@ -37,9 +50,9 @@ export async function loadExample() {
     if (!spec || !FILE.test(String(spec.file || ''))) return { ok: false, message: 'The example comparison names a file it should not.' };
     let text;
     try {
-      text = await fetchText(`${BASE}${spec.file}`);
+      text = await fetchTwice(`${BASE}${SERVED.test(String(spec.served || '')) ? spec.served : spec.file}`);
     } catch {
-      return { ok: false, message: `The example file ${spec.file} could not be loaded.` };
+      return { ok: false, message: `The example file ${spec.file} could not be loaded. Check the connection and open the example again.` };
     }
     const read = await readSource(text, spec.file);
     if (!read.ok || !read.source) return { ok: false, message: `The example file ${spec.file} could not be read.` };
